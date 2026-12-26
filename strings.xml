@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="service_info">Читает окошко HUD Speed: лимит, метры и значок. Окна других приложений не читает. Чтобы узнать тип объекта, на миг снимает экран и сохраняет только значок.</string>
-</resources>
