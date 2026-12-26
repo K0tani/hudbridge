@@ -26,6 +26,8 @@ public class BridgeService extends AccessibilityService {
     static final int PORT = 47111;
     static volatile String status = "Служба выключена";
     static volatile String sent = "";
+    static long demo = -1;   // когда начался тест; -1 - выключен. Только главный поток
+    static boolean running;
     static final java.util.ArrayDeque<String> log = new java.util.ArrayDeque<>();   // только главный поток
     private String logged = "";
     private Alert prev;
@@ -51,11 +53,14 @@ public class BridgeService extends AccessibilityService {
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("icons.txt"), StandardCharsets.UTF_8))) {
             known = Known.read(r);
         } catch (java.io.IOException e) { known = new Known(); }
+        running = true;
         ui.removeCallbacks(tick); ui.post(tick); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }   // хватает опроса
     @Override public void onInterrupt() { }
     @Override public void onDestroy() {
         ui.removeCallbacks(tick);
+        running = false;
+        demo = -1;
         net.shutdown();
         status = "Служба выключена";
         super.onDestroy();
@@ -78,6 +83,16 @@ public class BridgeService extends AccessibilityService {
 
     private void poll() {
         AccessibilityNodeInfo r = overlay(), cam = r == null ? null : find(r, "cam_icon");
+        if (demo >= 0) {
+            Demo d = cam != null ? null : Demo.at(SystemClock.elapsedRealtime() - demo);   // настоящее предупреждение важнее теста
+            if (d != null) {
+                status = "ТЕСТ: " + (d.label.isEmpty() ? "пусто" : d.label + (d.alert.metres >= 0 ? ", " + d.alert.metres + " м" : ""));
+                send(d.alert.wire(++seq, d.label));
+                return;
+            }
+            demo = -1;
+            lastState = 0;
+        }
         Alert a;
         if (cam != null)
             a = new Alert(Alert.ACTIVE, Alert.limit(text(find(r, "cam_speed_txt"))), Alert.metres(text(find(r, "distance_txt"))));

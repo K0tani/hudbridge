@@ -22,11 +22,13 @@ public class MainActivity extends Activity {
     private TextView now, log, tripText;
     private View main, trip;
     private boolean driving;
+    private Button test;
     private LinearLayout icons;
     private int shown = -1;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             tripText.setText(BridgeService.status + "\n\nНазад - выйти");
+            test.setText(BridgeService.demo >= 0 ? "Остановить тест" : "Тест на приборке");
             now.setText(BridgeService.status + "\n" + BridgeService.sent);
             log.setText(BridgeService.log.isEmpty() ? "Пока пусто" : String.join("\n", BridgeService.log));
             if (store.icons().size() != shown) listIcons();
@@ -45,6 +47,10 @@ public class MainActivity extends Activity {
         v.addView(now = text("", 20));
         v.addView(button("Включить службу", x -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
         v.addView(button("Режим поездки", x -> drive(true)));
+        v.addView(test = button("", x -> {
+            if (BridgeService.running) BridgeService.demo = BridgeService.demo >= 0 ? -1 : android.os.SystemClock.elapsedRealtime();
+            else android.widget.Toast.makeText(this, "Сначала включите службу", android.widget.Toast.LENGTH_LONG).show();
+        }));
         v.addView(text("Адрес машины (пусто - не отправлять)", 14));
         EditText host = new EditText(this);
         host.setSingleLine(true);
