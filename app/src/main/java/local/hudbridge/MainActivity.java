@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
         host.setText(store.host());
         v.addView(host);
         v.addView(button("Сохранить адрес", x -> store.host(host.getText().toString())));
-        v.addView(text("Значки", 20));
+        v.addView(text("Незнакомые значки", 20));
         icons = new LinearLayout(this);
         icons.setOrientation(LinearLayout.VERTICAL);
         v.addView(icons);
@@ -66,14 +66,14 @@ public class MainActivity extends Activity {
     private void listIcons() {
         shown = store.icons().size();
         icons.removeAllViews();
-        if (shown == 0) icons.addView(text("Появятся сами после первых предупреждений", 14));
+        if (shown == 0) icons.addView(text("Нет. 42 типа программа знает сама", 14));
         for (String p : store.icons()) {
             ImageView i = new ImageView(this);
             i.setImageBitmap(BitmapFactory.decodeFile(store.file(p).getPath()));
             icons.addView(i, new LinearLayout.LayoutParams(200, 200));
             EditText e = new EditText(this);
             e.setSingleLine(true);
-            e.setHint("Название, до 11 букв");
+            e.setHint("Название, до 9 букв");
             e.setText(store.label(p));
             icons.addView(e);
             icons.addView(button("Сохранить название", x -> store.label(p, e.getText().toString())));

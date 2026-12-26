@@ -32,11 +32,13 @@ public class BridgeService extends AccessibilityService {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private Store store;
+    private Known known;
     private int seq;
     private long lastSend, lastShot;
     private char lastState = 0;
     private boolean shooting;
     private String icon, candidate;   // подтверждённый отпечаток; увиденный один раз
+    private String name;              // название из встроенного списка
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -44,7 +46,12 @@ public class BridgeService extends AccessibilityService {
             ui.postDelayed(this, 500);
         }
     };
-    @Override protected void onServiceConnected() { store = new Store(this); ui.removeCallbacks(tick); ui.post(tick); }
+    @Override protected void onServiceConnected() {
+        store = new Store(this);
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("icons.txt"), StandardCharsets.UTF_8))) {
+            known = Known.read(r);
+        } catch (java.io.IOException e) { known = new Known(); }
+        ui.removeCallbacks(tick); ui.post(tick); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }   // хватает опроса
     @Override public void onInterrupt() { }
     @Override public void onDestroy() {
@@ -77,10 +84,10 @@ public class BridgeService extends AccessibilityService {
         else
             a = new Alert(r != null && find(r, "gps_search") != null ? Alert.NO_GPS : Alert.IDLE, 0, -1);
         // новый объект может прийти сразу за старым, окошко при этом не закрывается
-        if (cam == null || Alert.isNew(prev, a)) icon = candidate = null;
+        if (cam == null || Alert.isNew(prev, a)) icon = candidate = name = null;
         prev = a;
         if (cam != null) shoot(cam);
-        String label = store.label(icon);
+        String label = name != null ? name : store.label(icon);
         long now = SystemClock.elapsedRealtime();
         if (a.state != lastState || a.state == Alert.ACTIVE || now - lastSend >= 2000) { lastSend = now; send(a.wire(++seq, label)); }
         lastState = a.state;
@@ -91,10 +98,10 @@ public class BridgeService extends AccessibilityService {
 
     /** Строка в журнале на экране: каждый объект один раз, с надписью, когда она станет известна. */
     private void note(Alert a, String label) {
-        String key = icon + "|" + label + "|" + a.kmh;
+        String key = (name != null ? "" : icon) + "|" + label + "|" + a.kmh;
         if (key.equals(logged)) return;
         logged = key;
-        String what = icon == null ? "значок ещё не снят" : label.isEmpty() ? "без названия, " + icon.substring(0, 6) : label;
+        String what = !label.isEmpty() ? label : icon == null ? "значок ещё не снят" : label.isEmpty() ? "без названия, " + icon.substring(0, 6) : label;
         log.addFirst(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()) + "  " + what
                 + (a.kmh > 0 ? "  лимит " + a.kmh : "") + (a.metres >= 0 ? "  " + a.metres + " м" : "  без метров"));
         while (log.size() > 40) log.removeLast();
@@ -105,7 +112,7 @@ public class BridgeService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         final Rect b = new Rect();
         cam.getBoundsInScreen(b);
-        if (shooting || now - lastShot < (icon == null ? 1100 : 3000) || b.width() < 40 || Math.abs(b.width() - b.height()) > b.width() / 10) return;
+        if (shooting || now - lastShot < (icon == null && name == null ? 1100 : 3000) || b.width() < 40 || Math.abs(b.width() - b.height()) > b.width() / 10) return;
         shooting = true;
         lastShot = now;
         takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
@@ -124,11 +131,16 @@ public class BridgeService extends AccessibilityService {
                 Rect again = new Rect();
                 c.getBoundsInScreen(again);
                 if (!again.equals(b)) return;   // пока снимали, окошко изменилось
+                int w = crop.getWidth(), h = crop.getHeight();
+                int[] px = new int[w * h];
+                crop.getPixels(px, 0, w, 0, 0, w, h);
+                String n = known.find(px, w, h);
+                if (n != null) { name = n; return; }
                 String p = Store.print(crop);
                 boolean twice = Icon.distance(p, candidate) <= Icon.SAME;
                 candidate = p;
-                String known = Icon.find(p, store.icons());
-                if (known != null) { if (icon == null || twice) icon = known; return; }
+                String old = Icon.find(p, store.icons());
+                if (old != null) { if (icon == null || twice) icon = old; return; }
                 if (twice) { store.add(p, crop); icon = p; }
             }
             @Override public void onFailure(int code) { shooting = false; }
