@@ -19,11 +19,14 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Store store;
-    private TextView now, log;
+    private TextView now, log, tripText;
+    private View main, trip;
+    private boolean driving;
     private LinearLayout icons;
     private int shown = -1;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
+            tripText.setText(BridgeService.status + "\n\nНазад - выйти");
             now.setText(BridgeService.status + "\n" + BridgeService.sent);
             log.setText(BridgeService.log.isEmpty() ? "Пока пусто" : String.join("\n", BridgeService.log));
             if (store.icons().size() != shown) listIcons();
@@ -41,6 +44,7 @@ public class MainActivity extends Activity {
         v.setPadding(48, 48, 48, 48);
         v.addView(now = text("", 20));
         v.addView(button("Включить службу", x -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        v.addView(button("Режим поездки", x -> drive(true)));
         v.addView(text("Адрес машины (пусто - не отправлять)", 14));
         EditText host = new EditText(this);
         host.setSingleLine(true);
@@ -58,8 +62,25 @@ public class MainActivity extends Activity {
         ScrollView s = new ScrollView(this);
         s.addView(v);
         s.setFitsSystemWindows(true);
-        setContentView(s);
+        tripText = text("", 16);
+        tripText.setTextColor(0xFF707070);
+        tripText.setGravity(android.view.Gravity.CENTER);
+        tripText.setBackgroundColor(0xFF000000);
+        trip = tripText;
+        main = s;
+        setContentView(main);
     }
+    /** Чёрный тусклый экран, который не гаснет: иначе телефон заблокируется, и окошко HUD Speed пропадёт. */
+    private void drive(boolean on) {
+        driving = on;
+        android.view.WindowManager.LayoutParams a = getWindow().getAttributes();
+        a.screenBrightness = on ? 0.01f : android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(a);
+        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(on ? trip : main);
+    }
+    @Override public void onBackPressed() { if (driving) drive(false); else super.onBackPressed(); }
     @Override protected void onResume() { super.onResume(); ui.post(refresh); }
     @Override protected void onPause() { ui.removeCallbacks(refresh); super.onPause(); }
 
