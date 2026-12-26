@@ -19,12 +19,13 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Store store;
-    private TextView now;
+    private TextView now, log;
     private LinearLayout icons;
     private int shown = -1;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             now.setText(BridgeService.status + "\n" + BridgeService.sent);
+            log.setText(BridgeService.log.isEmpty() ? "Пока пусто" : String.join("\n", BridgeService.log));
             if (store.icons().size() != shown) listIcons();
             ui.postDelayed(this, 500);
         }
@@ -51,6 +52,9 @@ public class MainActivity extends Activity {
         icons = new LinearLayout(this);
         icons.setOrientation(LinearLayout.VERTICAL);
         v.addView(icons);
+        v.addView(text("Журнал предупреждений", 20));
+        v.addView(log = text("", 14));
+        log.setTextIsSelectable(true);
         ScrollView s = new ScrollView(this);
         s.addView(v);
         s.setFitsSystemWindows(true);

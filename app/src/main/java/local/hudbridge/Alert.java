@@ -17,6 +17,12 @@ final class Alert {
         if (m.group(2).startsWith("к") || m.group(2).startsWith("k")) v *= 1000;
         return v > 20000 ? -1 : (int) Math.round(v);
     }
+    /** Другой объект: сменился лимит или метры выросли (GPS дрожит, поэтому на 40 и больше). */
+    static boolean isNew(Alert before, Alert now) {
+        if (before == null || before.state != ACTIVE || now.state != ACTIVE) return true;
+        if (before.kmh > 0 && now.kmh > 0 && before.kmh != now.kmh) return true;
+        return before.metres >= 0 && now.metres >= before.metres + 40;
+    }
     static int limit(CharSequence s) {
         if (s == null || !s.toString().trim().matches("\\d{1,3}")) return 0;
         int v = Integer.parseInt(s.toString().trim());

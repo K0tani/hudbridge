@@ -17,6 +17,24 @@ final class Store {
         p = c.getSharedPreferences("bridge", Context.MODE_PRIVATE);
         dir = new File(c.getFilesDir(), "icons");
         dir.mkdirs();
+        if (p.getInt("print", 1) < 2) { migrate(); p.edit().putInt("print", 2).apply(); }
+    }
+    /** Отпечатки версии 0.1 считались иначе: пересчитываем по сохранённым картинкам, названия остаются. */
+    private void migrate() {
+        for (String old : icons()) {
+            Bitmap b = android.graphics.BitmapFactory.decodeFile(file(old).getPath());
+            if (b == null) continue;
+            String n = print(b);
+            if (n.equals(old)) continue;
+            String l = label(old);
+            if (file(old).renameTo(file(n)) && !l.isEmpty()) label(n, l);
+        }
+    }
+    static String print(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        return Icon.print(px, w, h);
     }
     String host() { return p.getString("host", ""); }
     void host(String h) { p.edit().putString("host", h.trim()).apply(); }

@@ -1,9 +1,12 @@
 package local.hudbridge;
 
-/** Отпечаток значка: 16x16 клеток, темнее или светлее среднего. Одинаковые значки разного размера дают близкие отпечатки. */
+/** Отпечаток значка: 24x24 клетки, темнее или светлее среднего. Рамка у всех значков одна, поэтому края не считаются. */
 final class Icon {
-    static final int N = 16, SAME = 22;
-    static String print(int[] argb, int w, int h) {
+    static final int N = 24, SAME = 30;
+    static String print(int[] full, int fw, int fh) {
+        int mx = fw * 14 / 100, my = fh * 14 / 100, w = fw - 2 * mx, h = fh - 2 * my;
+        int[] argb = new int[w * h];
+        for (int y = 0; y < h; y++) System.arraycopy(full, (y + my) * fw + mx, argb, y * w, w);
         long[] sum = new long[N * N];
         int[] cnt = new int[N * N];
         long all = 0;
