@@ -23,6 +23,8 @@ final class Alert {
         if (before.kmh > 0 && now.kmh > 0 && before.kmh != now.kmh) return true;
         return before.metres >= 0 && now.metres >= before.metres + 40;
     }
+    /** Метры, как их покажет приборка: сотнями, под конец 50. То же правило в машине (hbcore.h). */
+    static int step(int m) { return m < 0 ? -1 : m < 75 ? 50 : m < 150 ? 100 : (m + 50) / 100 * 100; }
     static int limit(CharSequence s) {
         if (s == null || !s.toString().trim().matches("\\d{1,3}")) return 0;
         int v = Integer.parseInt(s.toString().trim());

@@ -28,6 +28,11 @@ public class BridgeService extends AccessibilityService {
     static volatile String sent = "";
     static long demo = -1;   // когда начался тест; -1 - выключен. Только главный поток
     static boolean running;
+    static Alert seen = new Alert(Alert.IDLE, 0, -1);   // что сейчас ушло в машину, для экрана программы
+    static String seenLabel = "";
+    static boolean window;                               // окошко HUD Speed на экране
+    static final int OFF = 0, NO_WIFI = 1, OK = 2, FAILED = 3;
+    static volatile int link = OFF;
     static final java.util.ArrayDeque<String> log = new java.util.ArrayDeque<>();   // только главный поток
     private String logged = "";
     private Alert prev;
@@ -87,6 +92,8 @@ public class BridgeService extends AccessibilityService {
             Demo d = cam != null ? null : Demo.at(SystemClock.elapsedRealtime() - demo);   // настоящее предупреждение важнее теста
             if (d != null) {
                 status = "ТЕСТ: " + (d.label.isEmpty() ? "пусто" : d.label + (d.alert.metres >= 0 ? ", " + d.alert.metres + " м" : ""));
+                seen = d.alert;
+                seenLabel = d.label;
                 send(d.alert.wire(++seq, d.label));
                 return;
             }
@@ -103,6 +110,9 @@ public class BridgeService extends AccessibilityService {
         prev = a;
         if (cam != null) shoot(cam);
         String label = name != null ? name : store.label(icon);
+        seen = a;
+        seenLabel = label;
+        window = r != null;
         long now = SystemClock.elapsedRealtime();
         if (a.state != lastState || a.state == Alert.ACTIVE || now - lastSend >= 2000) { lastSend = now; send(a.wire(++seq, label)); }
         lastState = a.state;
@@ -164,7 +174,7 @@ public class BridgeService extends AccessibilityService {
 
     private void send(final String line) {
         final String host = store.host();
-        if (host.isEmpty()) { sent = "Адрес машины не задан. Строка: " + line.trim(); return; }
+        if (host.isEmpty()) { link = OFF; sent = ""; return; }
         net.execute(() -> {
             try (DatagramSocket s = new DatagramSocket()) {
                 // Wi-Fi машины без интернета: иначе Android отправит пакет через мобильную сеть
@@ -174,11 +184,12 @@ public class BridgeService extends AccessibilityService {
                     NetworkCapabilities c = cm.getNetworkCapabilities(n);
                     if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { n.bindSocket(s); wifi = true; break; }
                 }
-                if (!wifi) { sent = "Нет Wi-Fi"; return; }
+                if (!wifi) { link = NO_WIFI; sent = ""; return; }
                 byte[] d = line.getBytes(StandardCharsets.UTF_8);
                 s.send(new DatagramPacket(d, d.length, InetAddress.getByName(host), PORT));
-                sent = "Отправлено: " + line.trim();
-            } catch (Exception e) { sent = "Не отправлено: " + e.getMessage(); }
+                sent = "";
+                link = OK;
+            } catch (Exception e) { sent = String.valueOf(e.getMessage()); link = FAILED; }
         });
     }
 }
