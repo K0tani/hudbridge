@@ -57,6 +57,11 @@ public class MainActivity extends Activity {
         host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(store.host());
         v.addView(host);
+        v.addView(button("Найти адрес машины", x -> {
+            String found = headUnit();
+            if (found != null) host.setText(found);
+            android.widget.Toast.makeText(this, found != null ? "Нашёл " + found + ". Проверьте и сохраните" : "Не нашёл. Подключите Wi-Fi машины", android.widget.Toast.LENGTH_LONG).show();
+        }));
         v.addView(button("Сохранить адрес", x -> store.host(host.getText().toString())));
         v.addView(text("Незнакомые значки", 20));
         icons = new LinearLayout(this);
@@ -75,6 +80,17 @@ public class MainActivity extends Activity {
         trip = tripText;
         main = s;
         setContentView(main);
+    }
+    /** Адреса в сети CarPlay раздаёт сам блок, поэтому он и есть DHCP-сервер. null - Wi-Fi нет или адрес не сообщён. */
+    private String headUnit() {
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        for (android.net.Network n : cm.getAllNetworks()) {
+            android.net.NetworkCapabilities c = cm.getNetworkCapabilities(n);
+            android.net.LinkProperties l = cm.getLinkProperties(n);
+            if (c != null && l != null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) && l.getDhcpServerAddress() != null)
+                return l.getDhcpServerAddress().getHostAddress();
+        }
+        return null;
     }
     /** Чёрный тусклый экран, который не гаснет: иначе телефон заблокируется, и окошко HUD Speed пропадёт. */
     private void drive(boolean on) {
