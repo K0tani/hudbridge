@@ -1,0 +1,18 @@
+--app
+hudbridge
+--compat
+nbt_6.5_armv7
+--compress
+none
+--bridge
+1.25
+--bridge-uses
+net,hud
+--bridge-optional
+status
+--bridge-net
+tcp:47111@uap0+wfd0
+--property
+Licence|MPL-2.0
+--text
+Shows HUD Speed warnings from the HudBridge phone app on the instrument cluster.

@@ -13,17 +13,14 @@ import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Дважды в секунду читает окошко HUD Speed и отправляет предупреждение в машину по UDP. */
+/** Дважды в секунду читает окошко HUD Speed и отправляет предупреждение в машину. */
 public class BridgeService extends AccessibilityService {
-    static final int PORT = 47111;
     static volatile String status = "Служба выключена";
     static volatile String sent = "";
     static long demo = -1;   // когда начался тест; -1 - выключен. Только главный поток
@@ -31,13 +28,15 @@ public class BridgeService extends AccessibilityService {
     static Alert seen = new Alert(Alert.IDLE, 0, -1);   // что сейчас ушло в машину, для экрана программы
     static String seenLabel = "";
     static boolean window;                               // окошко HUD Speed на экране
-    static final int OFF = 0, NO_WIFI = 1, OK = 2, FAILED = 3;
+    static final int OFF = 0, NO_WIFI = 1, OK = 2, FAILED = 3, NO_PANEL = 4, WAITING = 5;
     static volatile int link = OFF;
     static final java.util.ArrayDeque<String> log = new java.util.ArrayDeque<>();   // только главный поток
     private String logged = "";
     private Alert prev;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
+    private final Sender car = new Sender();                 // только поток net
+    private final AtomicBoolean busy = new AtomicBoolean();
     private Store store;
     private Known known;
     private int seq;
@@ -66,6 +65,7 @@ public class BridgeService extends AccessibilityService {
         ui.removeCallbacks(tick);
         running = false;
         demo = -1;
+        net.execute(car::close);
         net.shutdown();
         status = "Служба выключена";
         super.onDestroy();
@@ -172,24 +172,28 @@ public class BridgeService extends AccessibilityService {
         });
     }
 
+    /** Пока прошлая строка ещё уходит, новую пропускаем: через полсекунды будет свежая. */
     private void send(final String line) {
         final String host = store.host();
-        if (host.isEmpty()) { link = OFF; sent = ""; return; }
+        if (!busy.compareAndSet(false, true)) return;
         net.execute(() -> {
-            try (DatagramSocket s = new DatagramSocket()) {
-                // Wi-Fi машины без интернета: иначе Android отправит пакет через мобильную сеть
+            try {
+                if (host.isEmpty()) { car.close(); link = OFF; return; }
+                // Wi-Fi машины без интернета: иначе Android пойдёт через мобильную сеть
                 ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-                boolean wifi = false;
+                Network wifi = null;
                 for (Network n : cm.getAllNetworks()) {
                     NetworkCapabilities c = cm.getNetworkCapabilities(n);
-                    if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { n.bindSocket(s); wifi = true; break; }
+                    if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { wifi = n; break; }
                 }
-                if (!wifi) { link = NO_WIFI; sent = ""; return; }
-                byte[] d = line.getBytes(StandardCharsets.UTF_8);
-                s.send(new DatagramPacket(d, d.length, InetAddress.getByName(host), PORT));
-                sent = "";
-                link = OK;
-            } catch (Exception e) { sent = String.valueOf(e.getMessage()); link = FAILED; }
+                if (wifi == null) { car.close(); link = NO_WIFI; return; }
+                final Network via = wifi;
+                car.send(host, line, () -> via.getSocketFactory().createSocket());
+                link = car.features() > 0 ? OK : car.features() == 0 ? NO_PANEL : WAITING;
+            } catch (Exception e) {
+                sent = String.valueOf(e.getMessage());
+                link = FAILED;
+            } finally { busy.set(false); }
         });
     }
 }

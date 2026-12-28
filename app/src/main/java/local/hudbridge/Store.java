@@ -36,7 +36,8 @@ final class Store {
         b.getPixels(px, 0, w, 0, 0, w, h);
         return Icon.print(px, w, h);
     }
-    String host() { return p.getString("host", ""); }
+    /** Старые версии слали «всем в сети»; теперь нужен сам блок. */
+    String host() { String h = p.getString("host", ""); return h.equals("172.16.224.255") || h.equals("172.16.224.254") ? "172.16.224.1" : h; }
     void host(String h) { p.edit().putString("host", h.trim()).apply(); }
     String label(String print) { return print == null ? "" : p.getString("icon_" + print, ""); }
     void label(String print, String l) { p.edit().putString("icon_" + print, l.trim()).apply(); }

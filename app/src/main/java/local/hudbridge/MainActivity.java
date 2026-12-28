@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
         LinearLayout c = look.card();
         look.add(c, look.text("Адрес машины", 18, Look.TEXT, true), 0);
         look.add(c, look.text("Подключите телефон к Wi-Fi машины и нажмите «Найти». Пустое поле - ничего не отправлять.", 14, Look.SOFT, false), 6);
-        host = look.field("172.16.224.255");
+        host = look.field("172.16.224.1");
         host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(store.host());
         look.add(c, host, 14);
@@ -117,9 +117,10 @@ public class MainActivity extends Activity {
         dot(state, what, !on ? Look.BAD : testing || BridgeService.window && a.state != Alert.NO_GPS ? Look.GOOD : Look.SIGN);
         int l = BridgeService.link;
         link.setVisibility(on ? View.VISIBLE : View.GONE);
-        dot(link, l == BridgeService.OK ? "Отправляется на " + store.host() : l == BridgeService.NO_WIFI ? "Нет Wi-Fi"
-                : l == BridgeService.FAILED ? "Не отправлено: " + BridgeService.sent : "Адрес машины не задан",
-                l == BridgeService.OK ? Look.GOOD : l == BridgeService.OFF ? Look.SOFT : Look.BAD);
+        dot(link, l == BridgeService.OK ? "Машина на связи, приборка готова"
+                : l == BridgeService.NO_PANEL ? "Машина на связи, приборка недоступна" : l == BridgeService.WAITING ? "Подключаюсь к машине" : l == BridgeService.NO_WIFI ? "Нет Wi-Fi"
+                : l == BridgeService.FAILED ? "Нет связи с машиной" : "Адрес машины не задан",
+                l == BridgeService.OK ? Look.GOOD : l == BridgeService.OFF ? Look.SOFT : l == BridgeService.NO_PANEL || l == BridgeService.WAITING ? Look.SIGN : Look.BAD);
         service.setVisibility(on ? View.GONE : View.VISIBLE);
         ride.setVisibility(on ? View.VISIBLE : View.GONE);
         test.setVisibility(on ? View.VISIBLE : View.GONE);
